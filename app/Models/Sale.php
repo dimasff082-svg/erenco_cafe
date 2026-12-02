@@ -26,6 +26,7 @@ class Sale extends Model
         'order_status',
         'payment_status',
         'snap_token',
+        'payment_proof',
         'open_bill_id',
         'confirmed_by',
         'confirmed_at',
@@ -139,5 +140,17 @@ class Sale extends Model
             'cancelled' => 'Dibatalkan',
             default => 'Belum Dibayar',
         };
+    }
+
+    /**
+     * Mengambil URL publik foto bukti pembayaran pelanggan jika tersedia.
+     */
+    public function paymentProofUrl(): ?string
+    {
+        if (empty($this->payment_proof)) {
+            return null;
+        }
+
+        return asset('storage/'.$this->payment_proof);
     }
 }

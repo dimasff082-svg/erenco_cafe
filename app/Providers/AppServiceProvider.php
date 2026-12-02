@@ -25,11 +25,13 @@ class AppServiceProvider extends ServiceProvider
         View::composer('*', function ($view) {
             $settings = Setting::allMapped();
             $storeLogo = Setting::getLogoUrl();
+            $storeQrisImage = Setting::getQrisImageUrl();
             [$storeNameLine1, $storeNameLine2] = Setting::getStoreNameLines();
 
             $view->with([
                 'storeSettings' => $settings,
                 'storeLogo' => $storeLogo,
+                'storeQrisImage' => $storeQrisImage,
                 'storeName' => Setting::getStoreName(),
                 'storeNameLine1' => $storeNameLine1,
                 'storeNameLine2' => $storeNameLine2,

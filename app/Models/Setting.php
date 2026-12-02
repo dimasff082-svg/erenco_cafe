@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Setting extends Model
 {
@@ -58,6 +59,7 @@ class Setting extends Model
         'attendance_max_distance' => '15',
         'order_notification_whatsapp' => '',
         'app_logo' => null,
+        'qris_image' => null,
     ];
 
     /**
@@ -85,6 +87,19 @@ class Setting extends Model
         }
 
         return asset('images/default-cake.png');
+    }
+
+    /**
+     * Mengambil URL gambar QRIS toko resmi jika telah diunggah Admin.
+     */
+    public static function getQrisImageUrl(): ?string
+    {
+        $qris = static::get('qris_image');
+        if (! empty($qris) && (Storage::disk('public')->exists($qris) || file_exists(public_path('storage/'.$qris)))) {
+            return asset('storage/'.$qris);
+        }
+
+        return null;
     }
 
     /**

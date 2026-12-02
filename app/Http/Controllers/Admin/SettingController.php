@@ -38,6 +38,8 @@ class SettingController extends Controller
             'order_notification_whatsapp' => ['nullable', 'string', 'max:30'],
             'app_logo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:2048'],
             'remove_logo' => ['nullable', 'boolean'],
+            'qris_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'remove_qris_image' => ['nullable', 'boolean'],
         ], [
             'store_name.required' => 'Nama toko wajib diisi.',
             'store_phone.required' => 'Nomor kontak telepon / WhatsApp toko wajib diisi.',
@@ -50,6 +52,8 @@ class SettingController extends Controller
             'attendance_max_distance.min' => 'Maksimal jarak radius absensi minimal 1 meter.',
             'app_logo.image' => 'File logo harus berupa gambar yang valid (PNG, JPG, WEBP, SVG).',
             'app_logo.max' => 'Ukuran file logo maksimal 2 MB.',
+            'qris_image.image' => 'File QRIS harus berupa gambar yang valid (PNG, JPG, WEBP).',
+            'qris_image.max' => 'Ukuran file QRIS maksimal 2 MB.',
         ]);
 
         // Simpan setting berbasis teks
@@ -88,6 +92,22 @@ class SettingController extends Controller
             } catch (\Throwable $e) {
                 // Abaikan jika permission tidak mengizinkan copy langsung
             }
+        }
+
+        // Kelola file gambar QRIS toko
+        if ($request->boolean('remove_qris_image')) {
+            $oldQris = Setting::get('qris_image');
+            if ($oldQris && Storage::disk('public')->exists($oldQris)) {
+                Storage::disk('public')->delete($oldQris);
+            }
+            Setting::set('qris_image', null, 'image', 'payment');
+        } elseif ($request->hasFile('qris_image')) {
+            $oldQris = Setting::get('qris_image');
+            if ($oldQris && Storage::disk('public')->exists($oldQris)) {
+                Storage::disk('public')->delete($oldQris);
+            }
+            $qrisPath = $request->file('qris_image')->store('settings', 'public');
+            Setting::set('qris_image', $qrisPath, 'image', 'payment');
         }
 
         return redirect()->route('admin.settings.index')->with('success', 'Pengaturan toko dan pesan online berhasil disimpan.');

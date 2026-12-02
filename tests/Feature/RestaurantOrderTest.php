@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\RestaurantTable;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -1362,5 +1363,64 @@ class RestaurantOrderTest extends TestCase
             'success' => false,
             'message' => 'Uang tunai yang diterima belum diisi. Masukkan nominal uang yang diterima atau klik Uang Pas.',
         ]);
+    }
+
+    public function test_admin_can_upload_qris_image_and_customer_can_checkout_with_payment_proof_seen_in_cashier_dashboard(): void
+    {
+        Storage::fake('public');
+
+        // 1. Admin mengunggah gambar QRIS di halaman Pengaturan Toko & Online
+        $qrisFile = UploadedFile::fake()->image('qris-toko.png', 300, 300);
+
+        $settingResponse = $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'store_name' => 'Eranco Cafe',
+            'store_phone' => '082131117996',
+            'store_email' => 'info@eranco.test',
+            'store_address' => 'Jl. Boulevard Makassar',
+            'store_hours' => '08:00 - 21:00 WITA',
+            'online_welcome_title' => 'Selamat Datang',
+            'online_welcome_description' => 'Menu terbaik setiap hari',
+            'attendance_max_distance' => 15,
+            'qris_image' => $qrisFile,
+        ]);
+
+        $settingResponse->assertRedirect(route('admin.settings.index'));
+
+        $qrisPath = Setting::get('qris_image');
+        $this->assertNotNull($qrisPath);
+        Storage::disk('public')->assertExists($qrisPath);
+
+        // 2. Halaman pemesanan meja menampilkan metode pembayaran QRIS dan tombol Download QRIS
+        $orderPage = $this->get(route('order.index', 'M001'));
+        $orderPage->assertOk();
+        $orderPage->assertSee('Pembayaran QRIS');
+        $orderPage->assertSee('Download QRIS');
+        $orderPage->assertSee('Upload Bukti Pembayaran');
+        $orderPage->assertSee($qrisPath);
+
+        // 3. Pelanggan checkout pesanan meja dengan mengunggah bukti pembayaran QRIS
+        $proofFile = UploadedFile::fake()->image('bukti-bayar.jpg', 400, 600);
+
+        $checkoutResponse = $this->post(route('order.checkout', 'M001'), [
+            'customer_name' => 'Rina QRIS',
+            'customer_phone' => '081234567890',
+            'payment_choice' => 'qris',
+            'payment_proof' => $proofFile,
+            'items' => [
+                ['id' => $this->food->id, 'quantity' => 1],
+            ],
+        ]);
+
+        $sale = Sale::where('customer_name', 'Rina QRIS')->first();
+        $this->assertNotNull($sale);
+        $this->assertNotNull($sale->payment_proof);
+        Storage::disk('public')->assertExists($sale->payment_proof);
+        $checkoutResponse->assertRedirect(route('order.status', ['M001', $sale->id]));
+
+        // 4. Halaman Pesanan Masuk Kasir menampilkan tombol Lihat Bukti Bayar
+        $cashierPage = $this->actingAs($this->cashier)->get(route('cashier.dashboard'));
+        $cashierPage->assertOk();
+        $cashierPage->assertSee('Lihat Bukti Bayar');
+        $cashierPage->assertSee($sale->payment_proof);
     }
 }

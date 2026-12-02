@@ -366,6 +366,18 @@
                                         Belum Dibayar
                                     </span>
                                 @endif
+                                @if($sale->paymentProofUrl())
+                                    <div class="mt-1.5">
+                                        <button type="button"
+                                            onclick="openPaymentProofModal('{{ $sale->paymentProofUrl() }}', '{{ $sale->transaction_number }}')"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition shadow-2xs cursor-pointer">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                            </svg>
+                                            <span>Lihat Bukti Bayar</span>
+                                        </button>
+                                    </div>
+                                @endif
                             </td>
 
                             <!-- Status Dapur (Informatif untuk Kasir: Menunggu, Diproses, Selesai) -->
@@ -486,6 +498,20 @@
                     <div id="modalTotalFormatted" class="text-3xl font-black text-slate-900">
                         Rp 0
                     </div>
+                </div>
+
+                <!-- Bukti Pembayaran Pelanggan (jika diunggah) -->
+                <div id="confirmPaymentProofBox" class="hidden bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-blue-900">Bukti Pembayaran Pelanggan</span>
+                        <button type="button" id="confirmProofZoomBtn"
+                            class="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline cursor-pointer">
+                            Perbesar Foto
+                        </button>
+                    </div>
+                    <img id="confirmPaymentProofImg" src="" alt="Bukti Pembayaran"
+                        class="max-h-36 mx-auto rounded-xl border border-blue-200 bg-white object-contain cursor-pointer"
+                        onclick="document.getElementById('confirmProofZoomBtn').click()">
                 </div>
 
                 <div>
@@ -649,6 +675,22 @@
     </div>
 </div>
 
+<!-- MODAL PRATINJAU FOTO BUKTI PEMBAYARAN -->
+<div id="paymentProofModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="closePaymentProofModal()">
+    <div class="relative inline-block max-w-2xl max-h-[90vh]" onclick="event.stopPropagation()">
+        <button type="button" onclick="closePaymentProofModal()"
+            class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center shadow-lg transition cursor-pointer"
+            title="Tutup Foto">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+        <img id="paymentProofModalImg" src="" alt="Bukti Pembayaran Pelanggan"
+            class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl border-2 border-white/20 object-contain bg-white">
+        <div id="paymentProofModalCaption" class="mt-2 text-center text-xs font-bold text-white/90 font-mono"></div>
+    </div>
+</div>
+
 <script>
     let currentOrderTotal = 0;
 
@@ -673,6 +715,17 @@
         calculateChange();
     }
 
+    function openPaymentProofModal(imageUrl, orderNumber) {
+        document.getElementById('paymentProofModalImg').src = imageUrl;
+        document.getElementById('paymentProofModalCaption').innerText = 'Bukti Pembayaran - ' + orderNumber;
+        document.getElementById('paymentProofModal').classList.remove('hidden');
+    }
+
+    function closePaymentProofModal() {
+        document.getElementById('paymentProofModal').classList.add('hidden');
+        document.getElementById('paymentProofModalImg').src = '';
+    }
+
     function openConfirmModal(saleId, orderNumber, tableNumber, totalAmount) {
         currentOrderTotal = parseFloat(totalAmount);
         document.getElementById('confirmForm').action = "/cashier/orders/" + saleId + "/confirm-payment";
@@ -680,16 +733,41 @@
         document.getElementById('modalTableNumber').innerText = "Meja " + tableNumber;
         document.getElementById('modalTotalFormatted').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(currentOrderTotal);
         document.getElementById('labelExactAmount').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(currentOrderTotal);
-        
-        // Kolom jumlah uang yang diterima dikosongkan secara default sesuai instruksi user
-        document.getElementById('inputTendered').value = '';
-        document.getElementById('rawAmountTendered').value = '';
-        document.getElementById('labelChange').innerText = "Rp 0";
+
+        const sale = salesData.find(s => s.id == saleId);
+        const proofBox = document.getElementById('confirmPaymentProofBox');
+        const proofImg = document.getElementById('confirmPaymentProofImg');
+        const proofZoomBtn = document.getElementById('confirmProofZoomBtn');
+
+        if (sale && sale.payment_proof) {
+            const proofUrl = "/storage/" + sale.payment_proof;
+            proofImg.src = proofUrl;
+            proofZoomBtn.onclick = () => openPaymentProofModal(proofUrl, orderNumber);
+            proofBox.classList.remove('hidden');
+
+            // Otomatis pilih metode QRIS jika pelanggan sudah mengirim bukti bayar
+            const qrisRadio = document.querySelector('input[name="payment_method"][value="qris"]');
+            if (qrisRadio) {
+                qrisRadio.checked = true;
+                toggleTenderedInput(false);
+            }
+        } else {
+            proofBox.classList.add('hidden');
+            proofImg.src = '';
+
+            const cashRadio = document.querySelector('input[name="payment_method"][value="cash"]');
+            if (cashRadio) {
+                cashRadio.checked = true;
+                toggleTenderedInput(true);
+            }
+        }
 
         document.getElementById('confirmModal').classList.remove('hidden');
-        setTimeout(() => {
-            document.getElementById('inputTendered').focus();
-        }, 100);
+        if (!sale || !sale.payment_proof) {
+            setTimeout(() => {
+                document.getElementById('inputTendered').focus();
+            }, 100);
+        }
     }
 
     function closeConfirmModal() {
@@ -814,7 +892,26 @@
             </div>
         `;
 
-        document.getElementById('detailModalContent').innerHTML = customerInfo + itemsHtml + infoHtml + totalHtml;
+        let proofHtml = '';
+        if (sale.payment_proof) {
+            const proofUrl = '/storage/' + sale.payment_proof;
+            proofHtml = `
+                <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-blue-900">Bukti Pembayaran Pelanggan</span>
+                        <button type="button" onclick="openPaymentProofModal('${proofUrl}', '${sale.transaction_number}')"
+                            class="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline cursor-pointer">
+                            Perbesar Foto
+                        </button>
+                    </div>
+                    <img src="${proofUrl}" alt="Bukti Pembayaran"
+                        onclick="openPaymentProofModal('${proofUrl}', '${sale.transaction_number}')"
+                        class="max-h-44 mx-auto rounded-xl border border-blue-200 bg-white object-contain cursor-pointer">
+                </div>
+            `;
+        }
+
+        document.getElementById('detailModalContent').innerHTML = customerInfo + itemsHtml + infoHtml + proofHtml + totalHtml;
         document.getElementById('detailModal').classList.remove('hidden');
     }
 

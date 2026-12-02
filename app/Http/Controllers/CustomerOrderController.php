@@ -153,7 +153,8 @@ class CustomerOrderController extends Controller
             'customer_name' => ['nullable', 'string', 'max:100'],
             'customer_phone' => ['nullable', 'string', 'max:25'],
             'notes' => ['nullable', 'string', 'max:500'],
-            'payment_choice' => ['nullable', 'string', 'in:midtrans,cash,open_bill'],
+            'payment_choice' => ['nullable', 'string', 'in:qris,midtrans,cash,open_bill'],
+            'payment_proof' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
@@ -161,10 +162,17 @@ class CustomerOrderController extends Controller
         ], [
             'items.required' => 'Keranjang pesanan masih kosong. Silakan pilih menu makanan atau minuman.',
             'items.min' => 'Pilih minimal satu menu untuk membuat pesanan.',
+            'payment_proof.image' => 'Bukti pembayaran harus berupa file gambar (JPG, PNG, WEBP).',
+            'payment_proof.max' => 'Ukuran file bukti pembayaran maksimal 4 MB.',
         ]);
 
+        $paymentProofPath = null;
+        if ($request->hasFile('payment_proof')) {
+            $paymentProofPath = $request->file('payment_proof')->store('payment_proofs', 'public');
+        }
+
         try {
-            $sale = DB::transaction(function () use ($validated, $tableNumber) {
+            $sale = DB::transaction(function () use ($validated, $tableNumber, $paymentProofPath) {
                 $itemIds = array_column($validated['items'], 'id');
 
                 $products = Product::whereIn('id', $itemIds)->lockForUpdate()->get()->keyBy('id');
@@ -215,7 +223,7 @@ class CustomerOrderController extends Controller
                     $openBillId = $activeOpenBill->id;
                     $paymentChoice = 'open_bill';
                 } else {
-                    $paymentChoice = $validated['payment_choice'] ?? 'cash';
+                    $paymentChoice = $validated['payment_choice'] ?? 'qris';
                 }
 
                 // Format nomor pesanan rapi: ORD001, ORD002, dst
@@ -240,6 +248,7 @@ class CustomerOrderController extends Controller
                     'status' => 'pending',
                     'order_status' => 'pending', // Menunggu diproses dapur
                     'payment_status' => 'unpaid', // Belum Dibayar
+                    'payment_proof' => $paymentProofPath,
                     'open_bill_id' => $openBillId,
                     'notes' => $validated['notes'] ?? null,
                 ]);
@@ -291,7 +300,7 @@ class CustomerOrderController extends Controller
 
             // 5. Jika non-open-bill dan memilih Midtrans, buat Snap Token
             $snapToken = null;
-            $paymentChoice = $validated['payment_choice'] ?? 'cash';
+            $paymentChoice = $validated['payment_choice'] ?? 'qris';
             if ($paymentChoice === 'midtrans') {
                 $snapToken = $midtransService->createSnapToken($sale);
             }

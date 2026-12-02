@@ -257,6 +257,51 @@
                     </div>
                 </div>
 
+                <!-- Card 4: QRIS Pembayaran Pemesanan Meja -->
+                <div class="bg-white rounded-2xl border border-[#e5dfd3] p-6 shadow-[0_4px_20px_-4px_rgba(38,32,23,0.05)] space-y-4">
+                    <div class="flex items-center gap-3 pb-3 border-b border-[#f0ece1]">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-bold">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="font-serif-classic text-base font-bold text-[#262017]">QRIS Pembayaran Meja</h2>
+                            <p class="text-xs text-[#786e60]">Gambar QRIS untuk pembayaran pemesanan meja.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center justify-center p-4 bg-[#faf8f5] rounded-xl border border-dashed border-[#d6cfc2] text-center">
+                        @if(!empty($storeQrisImage))
+                            <img src="{{ $storeQrisImage }}" alt="QRIS Toko" class="w-44 h-44 object-contain rounded-xl shadow-xs border border-white bg-white p-1.5 mb-3">
+                            <span class="text-xs font-semibold text-emerald-700">QRIS Aktif Saat Ini</span>
+                        @else
+                            <div class="w-24 h-24 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-400 mb-3">
+                                <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                                </svg>
+                            </div>
+                            <span class="text-xs font-semibold text-rose-600">QRIS Belum Diunggah</span>
+                        @endif
+                        <span class="text-[11px] text-[#786e60] mt-0.5">Maksimal 2 MB (PNG, JPG, WEBP)</span>
+                    </div>
+
+                    @if(!empty($settings['qris_image']))
+                        <div class="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+                            <input type="checkbox" id="remove_qris_image" name="remove_qris_image" value="1" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500">
+                            <label for="remove_qris_image" class="text-xs text-rose-800 font-semibold cursor-pointer">
+                                Hapus gambar QRIS saat ini
+                            </label>
+                        </div>
+                    @endif
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#262017] mb-1.5">Unggah / Ganti Gambar QRIS</label>
+                        <input type="file" name="qris_image" accept="image/png,image/jpeg,image/jpg,image/webp"
+                            class="w-full text-xs text-[#786e60] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 file:cursor-pointer">
+                    </div>
+                </div>
+
                 <!-- Preview Kartu Kontak Online -->
                 <div class="bg-[#faf8f5] rounded-2xl border border-[#e5dfd3] p-5 space-y-3">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-[#786e60] flex items-center gap-1.5">
